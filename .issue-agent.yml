@@ -1,0 +1,62 @@
+# Maintainer-owned configuration for Auto-Photo-Departing.
+# Merge gate, pricing ceilings, model allow-lists and tool whitelist are central
+# policy (Tudorose/AzhC-Issue-Agent policy.yml); they are intentionally not set here.
+version: 1
+
+agent:
+  enabled: true
+  auto_repair: true
+  max_files_changed: 15
+  max_diff_lines: 1000
+
+project:
+  languages:
+    - python
+  default_branch: main
+  test_profiles:
+    python:
+      # Setup runs on the bridge network; the test step itself is offline.
+      setup:
+        - argv: ["pip", "install", "--no-cache-dir", "-r", "requirements.txt"]
+          description: "Install numpy/Pillow from the pinned requirements"
+      tests:
+        - argv: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+          description: "Run maintainer-owned regression tests (stdlib test runner)"
+      image: "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+
+security:
+  allowed_paths:
+    - "**/*.py"
+    - "requirements.txt"
+    - "README.md"
+    - "docs/**"
+  denied_paths:
+    - ".github/**"
+    - ".issue-agent.yml"
+    - ".env*"
+    - "CODEOWNERS"
+    - "SECURITY.md"
+
+models:
+  triage:
+    provider: openrouter
+    model: "${TRIAGE_MODEL}"
+  investigate:
+    provider: openrouter
+    model: "${INVESTIGATE_MODEL}"
+  coding:
+    provider: openrouter
+    model: "${CODING_MODEL}"
+  review:
+    provider: openrouter
+    model: "${REVIEW_MODEL}"
+  fallback:
+    - "${FALLBACK_MODEL_1}"
+    - "${FALLBACK_MODEL_2}"
+
+limits:
+  max_repo_daily_calls: 800
+  max_model_calls: 12
+  max_tool_rounds: 10
+  max_repair_iterations: 3
+  max_daily_calls: 40
