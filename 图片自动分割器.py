@@ -1,3 +1,4 @@
+import math
 import os
 import shutil
 import tkinter as tk
@@ -52,7 +53,11 @@ def load_image(path):
         info = source.info.copy()
         has_alpha = bool(source.has_transparency_data or info.get("transparency") is not None)
         target_mode = "RGBA" if has_alpha else "RGB"
-        metadata = {"dpi": info.get("dpi")}
+        try:
+            n_frames = int(getattr(source, "n_frames", 1))
+        except Exception:
+            n_frames = 1
+        metadata = {"dpi": info.get("dpi"), "n_frames": n_frames}
         profile_bytes = info.get("icc_profile")
         if profile_bytes is None:
             return np.array(source.convert(target_mode)), metadata
@@ -166,7 +171,7 @@ def save_blocks(source_path, blocks, metadata=None):
     try:
         for idx, block in enumerate(blocks, start=1):
             Image.fromarray(block).save(out_dir / f"{source.stem}_part{idx}.png", format="PNG", compress_level=6, **options)
-    except BaseException:
+    except Exception:
         shutil.rmtree(out_dir, ignore_errors=True)
         raise
 
@@ -225,6 +230,7 @@ class ImageSplitterApp:
         self.scale = 1.0
         self.offset_x = 0
         self.offset_y = 0
+        self.preview_size = (0, 0)
         self.last_x = None
         self.last_y = None
         self.pick_color_mode = False
@@ -245,15 +251,15 @@ class ImageSplitterApp:
             self.root.destroy()
             return
 
-        if any(path.lower().endswith(".gif") for path in file_paths):
-            messagebox.showinfo("GIF 提示", "GIF 只会处理并输出第一帧，其余帧不会被保留。")
-
+        multi_frame_names = []
         for path in file_paths:
             try:
                 img, metadata = load_image(path)
             except (OSError, UnidentifiedImageError, Image.DecompressionBombError) as exc:
                 messagebox.showerror("读取失败", f"{os.path.basename(path)}：{exc}")
                 continue
+            if metadata.get("n_frames", 1) > 1:
+                multi_frame_names.append(os.path.basename(path))
             self.images.append({
                 "path": path,
                 "img": img,
@@ -263,6 +269,12 @@ class ImageSplitterApp:
                 "split_cache": None,
                 "preview_cache": None,
             })
+
+        if multi_frame_names:
+            messagebox.showinfo(
+                "多帧图片提示",
+                "以下图片包含多帧，仅处理并输出第一帧，其余帧不会被保留：\n" + "\n".join(multi_frame_names),
+            )
 
         self.populate_thumbnails()
         if self.images:
@@ -429,12 +441,26 @@ class ImageSplitterApp:
     def crop_split_internal(self, img, remove_color, tolerance=50):
         return crop_split_internal(img, remove_color, tolerance)
 
+    def _sync_scrollregion(self):
+        """滚动区域跟随图像当前位置，拖动或缩放后滚动条仍能覆盖整张图。"""
+        w, h = self.preview_size
+        # Canvas 会把图像坐标取整，区域用 floor/ceil 取界，避免差一个像素盖不住图。
+        self.preview_canvas.config(
+            scrollregion=(
+                math.floor(self.offset_x),
+                math.floor(self.offset_y),
+                math.ceil(self.offset_x + w),
+                math.ceil(self.offset_y + h),
+            )
+        )
+
     def update_preview(self, rebuild=True):
         data = self.current_data()
         if data is None:
             return
         if not rebuild and self.preview_canvas.find_withtag("IMG"):
             self.preview_canvas.coords("IMG", self.offset_x, self.offset_y)
+            self._sync_scrollregion()
             return
 
         img = Image.fromarray(self.preview_array(data))
@@ -445,7 +471,8 @@ class ImageSplitterApp:
         self.tk_img = ImageTk.PhotoImage(img_resized)
         self.preview_canvas.delete("IMG")
         self.preview_canvas.create_image(self.offset_x, self.offset_y, anchor="nw", image=self.tk_img, tags="IMG")
-        self.preview_canvas.config(scrollregion=(0, 0, display_w, display_h))
+        self.preview_size = (display_w, display_h)
+        self._sync_scrollregion()
 
     def save_all(self):
         for data in self.images:

@@ -8,20 +8,20 @@
 
 - Batch import: select multiple images in one dialog.
 - Supported input formats: PNG, JPG/JPEG, BMP, WebP, TIFF/TIF, GIF, ICO.
-- GIF only reads and processes the first frame; a notice is shown when a GIF is selected.
+- Multi-frame images (GIF, animated WebP/APNG, multi-page TIFF) only process the first frame; one notice lists all such files when loading.
 - Background color picking: apply the picked color to the current image or all compatible images.
 - Explicit color rules: opaque colors are matched by RGB; colors with transparency are matched by RGBA and are only applied to images that have an Alpha channel.
-- Live preview with zoom and pan; split results are cached so repeated preview actions do not recompute.
+- Live preview with zoom and pan; split results are cached so repeated preview actions do not recompute, and the scroll region follows the image while panning or zooming.
 - Automatic border cropping and row-based splitting.
 - Output safety: each source image writes to its own unique `<name>_output_<random>` directory.
 - Reliable failure handling: partial output for one failed image is cleaned up, and successful output directories are reported when a batch is interrupted.
 
 - 批量导入：可在文件选择框中一次选择多张图片。
 - 支持输入格式：PNG、JPG/JPEG、BMP、WebP、TIFF/TIF、GIF、ICO。
-- GIF 只读取并处理首帧，选择 GIF 时会明确提示。
+- 多帧图片（GIF、动画 WebP/APNG、多页 TIFF）只处理首帧，加载时会统一列出这些文件并提示。
 - 背景取色：可将所选颜色应用于当前图片，或应用于所有兼容图片。
 - 取色规则明确：不透明颜色按 RGB 匹配；含透明度的颜色按 RGBA 匹配，并且只应用到带 Alpha 通道的图片。
-- 实时预览，支持缩放与拖动；分割结果会缓存，重复预览不会重复计算。
+- 实时预览，支持缩放与拖动；分割结果会缓存，重复预览不会重复计算，且滚动区域会随图像位置同步更新。
 - 自动裁掉外围空白，并按整行背景切分。
 - 输出安全：每张源图写入独立的 `<文件名>_output_<随机后缀>` 目录。
 - 失败处理完善：单张图片输出失败会清理其临时目录；批量输出中断时会提示已成功输出的目录。
